@@ -1,30 +1,16 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
-import enHome from './en/home.json'
-import enTodo from './en/todo.json'
+import en from './en.json'
 
-import ptHome from './pt/home.json'
-import ptTodo from './pt/todo.json'
-
+/** O texto em português é a própria chave; só o inglês precisa de dicionário. */
 i18n.use(initReactI18next).init({
-  resources: {
-    en: {
-      home: enHome,
-      todo: enTodo,
-    },
-    pt: {
-      home: ptHome,
-      todo: ptTodo,
-    },
-  },
+  resources: { en: { translation: en } },
   lng: 'pt',
-  fallbackLng: 'en',
-  ns: ['home', 'todo'],
-  defaultNS: 'home',
-  interpolation: {
-    escapeValue: false,
-  },
-});
+  fallbackLng: false,
+  keySeparator: false,
+  nsSeparator: false,
+  interpolation: { escapeValue: false },
+})
 
-export default i18n;
+export default i18n
