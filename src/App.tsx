@@ -1,77 +1,66 @@
-import React from 'react'
-import { I18nextProvider } from "react-i18next";
-
-import { Toaster } from '@/components/ui/toaster'
-import { Toaster as Sonner } from '@/components/ui/sonner'
-import { TooltipProvider } from '@/components/ui/tooltip'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { TimerProvider } from '@/contexts/TimerContext'
-import Layout from '@/components/layout/Layout'
-import GlobalTimerNotification from '@/components/GlobalTimerNotification'
-
-import Home from '@/pages/home'
-import TodoList from '@/pages/todoList'
-import DeployChecklist from '@/pages/DeployChecklist'
-import CodeSnippets from '@/pages/CodeSnippets'
-import LofiMusic from '@/pages/LofiMusic'
-import Pomodoro from '@/pages/Pomodoro'
-import QuickSearch from '@/pages/QuickSearch'
-import InternetSearch from '@/pages/InternetSearch'
-import WaterReminder from '@/pages/WaterReminder'
-import FakeData from '@/pages/FakeData'
-import JsonFormatter from '@/pages/JsonFormatter'
-import Donation from '@/pages/Donation'
-import TechNews from '@/pages/TechNews'
-import AITools from '@/pages/AITools'
-import CurrencyConverter from '@/pages/CurrencyConverter'
-import Notepad from '@/pages/Notepad'
-import YouTubePlayer from '@/pages/YoutubePlayer'
-import Kanban from '@/pages/Kanban'
-import NotFound from '@/pages/NotFound'
-
-import './i18n'
+import { lazy, useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
+import { Toaster } from 'sonner'
 import i18n from '@/i18n'
+import { Layout } from '@/components/Layout'
+import { TaskEditor } from '@/components/TaskEditor'
+import { Onboarding } from '@/components/Onboarding'
+import { applyTheme, themeOf } from '@/scene/themes'
+import { useApp } from '@/store/store'
+import { formatClock, secondsLeft, settleTimer, useNow } from '@/store/timer'
+import { OLD_PATHS, TOOL_IDS, toolOf } from '@/tools'
+import Today from '@/pages/Today'
 
-const queryClient = new QueryClient()
+const Customize = lazy(() => import('@/pages/Customize'))
+const Support = lazy(() => import('@/pages/Support'))
+const NotFound = lazy(() => import('@/pages/NotFound'))
 
-const App = () => (
-    <QueryClientProvider client={queryClient}>
-        <I18nextProvider i18n={i18n}>
-            <TooltipProvider>
-                <TimerProvider>
-                    <GlobalTimerNotification />
-                    <Toaster />
-                    <Sonner />
-                    <BrowserRouter>
-                        <Routes>
-                            <Route element={<Layout />}>
-                                <Route path="/" element={<Home />} />
-                                <Route path="/todo" element={<TodoList />} />
-                                <Route path="/deploy-checklist" element={<DeployChecklist />} />
-                                <Route path="/code-snippets" element={<CodeSnippets />} />
-                                <Route path="/lofi" element={<LofiMusic />} />
-                                <Route path="/pomodoro" element={<Pomodoro />} />
-                                <Route path="/search" element={<QuickSearch />} />
-                                <Route path="/internet-search" element={<InternetSearch />} />
-                                <Route path="/water-reminder" element={<WaterReminder />} />
-                                <Route path="/fake-data" element={<FakeData />} />
-                                <Route path="/json-formatter" element={<JsonFormatter />} />
-                                <Route path="*" element={<NotFound />} />
-                                <Route path="/donation" element={<Donation />} />
-                                <Route path="/tech-news" element={<TechNews />} />
-                                <Route path="/ai-tools" element={<AITools />} />
-                                <Route path="/currency-converter" element={<CurrencyConverter />} />
-                                <Route path="/notepad" element={<Notepad />} />
-                                <Route path="/youtube-player" element={<YouTubePlayer />} />
-                                <Route path="/kanban" element={<Kanban />} />
-                            </Route>
-                        </Routes>
-                    </BrowserRouter>
-                </TimerProvider>
-            </TooltipProvider>
-        </I18nextProvider>
-    </QueryClientProvider>
-)
+/** Encerra as fases e mostra o relógio no título da aba. */
+function TimerWatch() {
+  const state = useApp()
+  const running = state.timer.status === 'running'
+  const now = useNow(running, 500)
+  useEffect(() => {
+    settleTimer(now)
+    document.title = running ? `${formatClock(secondsLeft(state, now))} · FlowHub` : 'FlowHub'
+  }, [now, running, state])
+  return null
+}
 
-export default App
+export default function App() {
+  const { theme, accent, textSize, language, onboarded } = useApp()
+
+  useEffect(() => applyTheme(theme, accent, textSize), [theme, accent, textSize])
+  useEffect(() => {
+    void i18n.changeLanguage(language)
+    document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en'
+  }, [language])
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <TimerWatch />
+        <div className="contents" inert={!onboarded}>
+          <Routes>
+            <Route element={<TaskEditor><Layout /></TaskEditor>}>
+              <Route index element={<Today />} />
+              {TOOL_IDS.map(id => {
+                const { page: Page } = toolOf(id)
+                return <Route key={id} path={id} element={<Page />} />
+              })}
+              <Route path="personalizar" element={<Customize />} />
+              <Route path="apoiar" element={<Support />} />
+              {Object.entries(OLD_PATHS).map(([from, to]) => (
+                <Route key={from} path={from} element={<Navigate to={`/${to}`} replace />} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </div>
+        <AnimatePresence>{!onboarded && <Onboarding key="onboarding" />}</AnimatePresence>
+      </BrowserRouter>
+      <Toaster className="toaster" position="bottom-center" theme={themeOf(theme).dark ? 'dark' : 'light'} mobileOffset={{ bottom: 88 }} />
+    </MotionConfig>
+  )
+}
