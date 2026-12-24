@@ -1,14 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm'
 import { getState, update } from '@/store/store'
+import { DownloadError, downloadModel, type DownloadProgress } from './download'
 import { MODEL_IDS, type ModelId } from './models'
 
 export type EngineStatus =
   | { kind: 'off' }
   | { kind: 'unsupported' }
-  | { kind: 'loading'; model: ModelId; progress: number }
+  | { kind: 'loading'; model: ModelId; download: DownloadProgress }
+  | { kind: 'starting'; model: ModelId }
   | { kind: 'ready'; model: ModelId }
-  | { kind: 'failed'; model: ModelId }
+  | { kind: 'failed'; model: ModelId; reason: 'network' | 'storage' | 'device' }
 
 export interface Turn {
   role: 'system' | 'user' | 'assistant'
@@ -33,6 +35,9 @@ function publish(next: EngineStatus) {
 
 export const engineStatus = () => status
 
+/** Tempo sem notícia da placa de vídeo até considerar que ela travou. */
+const DEVICE_MS = 120_000
+
 /** Os pesos usam meia precisão quando a placa aceita, que gasta menos memória. */
 async function buildName(model: ModelId) {
   const adapter = await gpu?.requestAdapter()
@@ -43,10 +48,12 @@ async function buildName(model: ModelId) {
 /** Rejeita quando o motor atual é desligado ou o worker quebra, para nenhuma espera ficar presa. */
 let stopped: Promise<never> = Promise.reject(new Error('IA local desligada'))
 let stop: (reason: Error) => void = () => {}
+let downloading = new AbortController()
 stopped.catch(() => {})
 
 function shutdown() {
   stop(new Error('IA local desligada'))
+  downloading.abort()
   worker?.terminate()
   worker = null
   engine = null
@@ -69,33 +76,54 @@ async function deleteFiles(model: ModelId) {
 }
 
 export async function enableModel(model: ModelId) {
-  if (status.kind === 'loading' || status.kind === 'unsupported') return
+  if (status.kind === 'loading' || status.kind === 'starting' || status.kind === 'unsupported') return
   const mine = prepare()
   const current = () => stopped === mine
-  publish({ kind: 'loading', model, progress: 0 })
+  downloading = new AbortController()
+  const { signal } = downloading
+  let silence: ReturnType<typeof setTimeout> | undefined
+  const expectDevice = () => {
+    clearTimeout(silence)
+    silence = setTimeout(() => stop(new Error('A placa de vídeo não respondeu')), DEVICE_MS)
+  }
+  publish({ kind: 'loading', model, download: { received: 0, total: 0, retrying: false } })
   try {
-    const build = await buildName(model)
+    expectDevice()
+    const build = await Promise.race([mine, buildName(model)])
+    clearTimeout(silence)
     if (!current()) return
     if (!build) return publish({ kind: 'unsupported' })
-    const { CreateWebWorkerMLCEngine } = await import('@mlc-ai/web-llm')
+    const { CreateWebWorkerMLCEngine, prebuiltAppConfig } = await import('@mlc-ai/web-llm')
     if (!current()) return
+    const record = prebuiltAppConfig.model_list.find(item => item.model_id === build)
+    if (!record) throw new Error(`Modelo desconhecido: ${build}`)
+
+    let shown = 0
+    await downloadModel(record, signal, download => {
+      const now = Date.now()
+      if (!current() || (now - shown < 200 && !download.retrying)) return
+      shown = now
+      publish({ kind: 'loading', model, download })
+    })
+    if (!current()) return
+
+    publish({ kind: 'starting', model })
+    expectDevice()
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.addEventListener('error', () => stop(new Error('O worker da IA local não abriu')))
-    engine = await Promise.race([mine, CreateWebWorkerMLCEngine(worker, build, {
-      initProgressCallback: report => {
-        if (current() && status.kind === 'loading') publish({ ...status, progress: report.progress })
-      },
-    })])
+    engine = await Promise.race([mine, CreateWebWorkerMLCEngine(worker, build, { initProgressCallback: expectDevice })])
     update(draft => {
       draft.aiModel = model
     })
     publish({ kind: 'ready', model })
     for (const other of MODEL_IDS) if (other !== model) void deleteFiles(other).catch(() => {})
   } catch (error) {
-    if (!current() || engineStatus().kind !== 'loading') return
+    if (!current() || !['loading', 'starting'].includes(engineStatus().kind)) return
     console.error('Falha ao ligar a IA local', error)
     shutdown()
-    publish({ kind: 'failed', model })
+    publish({ kind: 'failed', model, reason: error instanceof DownloadError ? error.reason : 'device' })
+  } finally {
+    clearTimeout(silence)
   }
 }
 
