@@ -33,6 +33,12 @@ function recentTurns(chat: ChatMessage[]) {
   return turns
 }
 
+const FAILURES = {
+  network: msg('A internet caiu e o download parou. Os arquivos que terminaram ficaram salvos; tente de novo.'),
+  storage: msg('Não há espaço para guardar o modelo neste navegador. Libere espaço, saia da janela anônima ou tente o modelo leve.'),
+  device: msg('O modelo não ligou. Pode faltar memória de vídeo. Tente o modelo leve.'),
+}
+
 function EngineCard() {
   const { t } = useTranslation()
   const status = useEngine()
@@ -42,12 +48,14 @@ function EngineCard() {
   if (status.kind === 'unsupported') {
     return <p className="panel">{t('Este navegador não consegue rodar a IA local, que precisa de WebGPU. Os atalhos abaixo funcionam assim mesmo, e perguntas livres abrem na IA que você escolher.')}</p>
   }
-  if (status.kind === 'loading') {
-    const percent = Math.round(status.progress * 100)
+  if (status.kind === 'loading' || status.kind === 'starting') {
+    const { received, total, retrying } = status.kind === 'loading' ? status.download : { received: 1, total: 1, retrying: false }
+    const percent = total ? Math.floor((received / total) * 100) : 0
     return (
-      <div className="panel grid gap-3" role="status">
-        <b>{t('Preparando a IA local: {{percent}}%', { percent })}</b>
+      <div className="panel grid gap-3">
+        <b role="status">{status.kind === 'starting' ? t('Ligando a IA na sua placa de vídeo') : retrying ? t('A conexão parou. Tentando de novo') : total ? t('Baixando a IA') : t('Preparando o download')}</b>
         <div className="meter animate-pulse"><i style={{ width: `${percent}%` }} /></div>
+        {status.kind === 'loading' && total > 0 && <p>{t('{{received}} de {{total}} MB ({{percent}}%)', { received: Math.floor(received / 1e6), total: Math.round(total / 1e6), percent })}</p>}
         <p className="text-muted">{t('O download acontece uma vez. Pode continuar usando o FlowHub.')}</p>
         <button type="button" className="btn small justify-self-start" onClick={() => cancelLoading(status.model)}>{t('Cancelar')}</button>
       </div>
@@ -66,7 +74,7 @@ function EngineCard() {
     <div className="panel grid gap-3">
       <h2>{saved ? t('Religar a IA local') : t('IA aberta, gratuita e no seu aparelho')}</h2>
       <p>{status.kind === 'failed'
-        ? t('Não consegui ligar o modelo. Pode faltar memória de vídeo, espaço ou internet. Tente o modelo leve.')
+        ? t(FAILURES[status.reason])
         : saved ? t('O modelo já foi baixado e abre em alguns segundos.') : t('O FlowHub baixa o Qwen 3.5, um modelo aberto, e roda tudo no navegador. Sem conta e sem servidor. O completo responde melhor; o leve é para aparelhos modestos. Prefira o Wi-Fi.')}</p>
       <div className="flex flex-wrap gap-2">
         {MODEL_IDS.filter(id => !saved || status.kind === 'failed' || id === saved).map((id, i) => (

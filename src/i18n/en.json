@@ -286,13 +286,11 @@
   "Ligar aplicativos entre si": "Connect apps to each other",
   "Escolha pelo que você precisa fazer.": "Choose by what you need to do.",
   "Este navegador não consegue rodar a IA local, que precisa de WebGPU. Os atalhos abaixo funcionam assim mesmo, e perguntas livres abrem na IA que você escolher.": "This browser cannot run the local AI, which needs WebGPU. The shortcuts below still work, and open questions go to the AI you choose.",
-  "Preparando a IA local: {{percent}}%": "Preparing the local AI: {{percent}}%",
   "O download acontece uma vez. Pode continuar usando o FlowHub.": "The download happens once. You can keep using FlowHub.",
   "IA local ligada. Suas conversas não saem do aparelho. Ela é pequena e erra; confira o que importa.": "Local AI is on. Your chats never leave this device. It is small and makes mistakes; check what matters.",
   "Desligar e apagar": "Turn off and delete",
   "Religar a IA local": "Turn the local AI back on",
   "IA aberta, gratuita e no seu aparelho": "Open, free AI on your own device",
-  "Não consegui ligar o modelo. Pode faltar memória de vídeo, espaço ou internet. Tente o modelo leve.": "I could not start the model. It may lack video memory, storage or internet. Try the light model.",
   "O modelo já foi baixado e abre em alguns segundos.": "The model is already downloaded and opens in a few seconds.",
   "Ligar": "Turn on",
   "Usar esta ordem": "Use this order",
@@ -573,5 +571,13 @@
   "O FlowHub baixa o Qwen 3.5, um modelo aberto, e roda tudo no navegador. Sem conta e sem servidor. O completo responde melhor; o leve é para aparelhos modestos. Prefira o Wi-Fi.": "FlowHub downloads Qwen 3.5, an open model, and runs everything in the browser. No account and no server. The full one answers better; the light one is for modest devices. Prefer Wi-Fi.",
   "Sinto muito que esteja tão difícil. Você não precisa passar por isso sem apoio.\n\nO CVV atende de graça, com sigilo, 24 horas: ligue 188 ou use o chat em cvv.org.br. Se houver perigo agora, ligue 192 (SAMU) ou vá ao pronto-socorro mais próximo.\n\nSe puder, fique perto de alguém em quem confia e conte o que está sentindo.": "I am so sorry it is this hard. You do not have to go through it without support.\n\nIn Brazil, CVV is free, confidential and open 24 hours: call 188 or chat at cvv.org.br. Elsewhere, findahelpline.com lists the lines in your country. If you are in danger now, call your local emergency number.\n\nIf you can, stay near someone you trust and tell them how you feel.",
   "Com isso eu não ajudo. Posso ajudar com tarefas, estudo, escrita, código ou com a organização do seu dia.": "I can't help with that. I can help with tasks, study, writing, code or organizing your day.",
-  "Sinto muito que você esteja assim. Eu sou só um programa, e essa conversa merece uma pessoa.\n\nFalar com alguém de confiança costuma ajudar. O CVV também ouve quem só quer conversar, de graça e com sigilo: ligue 188 ou acesse cvv.org.br.\n\nSe quiser, posso ajudar a deixar o seu dia mais leve.": "I am sorry you feel this way. I am only a program, and this conversation deserves a person.\n\nTalking to someone you trust often helps. In Brazil, CVV also listens to people who just want to talk, free and confidential: call 188 or visit cvv.org.br. Elsewhere, findahelpline.com lists the lines in your country.\n\nIf you like, I can help make your day lighter."
+  "Sinto muito que você esteja assim. Eu sou só um programa, e essa conversa merece uma pessoa.\n\nFalar com alguém de confiança costuma ajudar. O CVV também ouve quem só quer conversar, de graça e com sigilo: ligue 188 ou acesse cvv.org.br.\n\nSe quiser, posso ajudar a deixar o seu dia mais leve.": "I am sorry you feel this way. I am only a program, and this conversation deserves a person.\n\nTalking to someone you trust often helps. In Brazil, CVV also listens to people who just want to talk, free and confidential: call 188 or visit cvv.org.br. Elsewhere, findahelpline.com lists the lines in your country.\n\nIf you like, I can help make your day lighter.",
+  "Ligando a IA na sua placa de vídeo": "Starting the AI on your graphics card",
+  "A conexão parou. Tentando de novo": "The connection stalled. Trying again",
+  "Baixando a IA": "Downloading the AI",
+  "Preparando o download": "Preparing the download",
+  "{{received}} de {{total}} MB ({{percent}}%)": "{{received}} of {{total}} MB ({{percent}}%)",
+  "A internet caiu e o download parou. Os arquivos que terminaram ficaram salvos; tente de novo.": "The internet dropped and the download stopped. Finished files were kept; try again.",
+  "Não há espaço para guardar o modelo neste navegador. Libere espaço, saia da janela anônima ou tente o modelo leve.": "There is no room to store the model in this browser. Free up space, leave the private window or try the light model.",
+  "O modelo não ligou. Pode faltar memória de vídeo. Tente o modelo leve.": "The model did not start. It may lack video memory. Try the light model."
 }
