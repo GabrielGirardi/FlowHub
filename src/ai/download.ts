@@ -1,7 +1,7 @@
 /** Sem nenhum byte por este tempo, a conexão é refeita de onde parou. */
 export const STALL_MS = 20_000
-/** Tentativas seguidas sem receber nada antes de desistir. */
-const TRIES = 8
+/** Desiste quando nenhum dos arquivos recebe nada por este tempo. */
+export const GIVE_UP_MS = 120_000
 const LANES = 4
 
 export class DownloadError extends Error {
@@ -28,8 +28,11 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, re
   signal.addEventListener('abort', () => { clearTimeout(id); reject(signal.reason) }, { once: true })
 })
 
-/** Baixa um arquivo em pedaços e retoma com `Range` quando a conexão cai ou emudece. */
-export async function fetchResuming(url: string, signal: AbortSignal, onBytes: (delta: number) => void, onRetry: () => void) {
+/**
+ * Baixa um arquivo em pedaços e retoma com `Range` quando a conexão cai ou emudece.
+ * `line` é dividida entre os downloads: um arquivo sem sorte não derruba os que avançam.
+ */
+export async function fetchResuming(url: string, signal: AbortSignal, onBytes: (delta: number) => void, onRetry: () => void, line = { aliveAt: Date.now() }) {
   let parts: Uint8Array<ArrayBuffer>[] = []
   let size = 0
   for (let failures = 0; ;) {
@@ -55,11 +58,13 @@ export async function fetchResuming(url: string, signal: AbortSignal, onBytes: (
         parts.push(value)
         size += value.length
         failures = 0
+        line.aliveAt = Date.now()
         onBytes(value.length)
       }
     } catch {
       signal.throwIfAborted()
-      if (++failures >= TRIES) throw new DownloadError('network')
+      failures++
+      if (Date.now() - line.aliveAt >= GIVE_UP_MS) throw new DownloadError('network')
       onRetry()
       await wait(Math.min(1000 * 2 ** failures, 15_000), signal)
     } finally {
@@ -78,6 +83,7 @@ export async function downloadModel(record: { model: string; model_lib: string }
   let received = 0
   let total = 0
   let retrying = false
+  const line = { aliveAt: Date.now() }
   const report = () => onProgress({ received, total, retrying })
 
   const save = async ({ url, scope, bytes }: File) => {
@@ -95,7 +101,7 @@ export async function downloadModel(record: { model: string; model_lib: string }
     }, () => {
       retrying = true
       report()
-    })
+    }, line)
     if (bytes && size !== bytes) throw new DownloadError('network')
     signal.throwIfAborted()
     const response = new Response(new Blob(parts), { headers: { 'Content-Length': String(size) } })

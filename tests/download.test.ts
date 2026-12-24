@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DownloadError, fetchResuming, STALL_MS } from '@/ai/download'
+import { DownloadError, fetchResuming, GIVE_UP_MS, STALL_MS } from '@/ai/download'
 
 const bytes = (...values: number[]) => new Uint8Array(values)
 /** Resposta que entrega os pedaços e depois termina, cai ou emudece. */
@@ -48,7 +48,7 @@ it('recomeça sem duplicar bytes se o servidor ignora a retomada', async () => {
 it('desiste com erro de rede em vez de esperar para sempre', async () => {
   fetchMock.mockRejectedValue(new TypeError('offline'))
   const result = expect(fetchResuming('u', new AbortController().signal, () => {}, () => {})).rejects.toBeInstanceOf(DownloadError)
-  await vi.advanceTimersByTimeAsync(120_000)
+  await vi.advanceTimersByTimeAsync(GIVE_UP_MS + 20_000)
   await result
 })
 
@@ -60,4 +60,18 @@ it('cancelar para na hora, sem tentar de novo', async () => {
   cancel.abort()
   await result
   expect(fetchMock).toHaveBeenCalledOnce()
+})
+
+it('não desiste de um arquivo enquanto outro recebe dados', async () => {
+  fetchMock.mockRejectedValue(new TypeError('offline'))
+  const line = { aliveAt: Date.now() }
+  const failed = vi.fn()
+  const cancel = new AbortController()
+  void fetchResuming('u', cancel.signal, () => {}, () => {}, line).catch(failed)
+  for (let i = 0; i < 10; i++) {
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS / 4)
+    line.aliveAt = Date.now()
+  }
+  expect(failed).not.toHaveBeenCalled()
+  cancel.abort()
 })
